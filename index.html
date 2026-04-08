@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>얼굴 기억 앱</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  background: #F0F2FF;
+  min-height: 100vh;
+  color: #222;
+}
+
+header {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  padding: 20px;
+  text-align: center;
+}
+header h1 { font-size: 1.5rem; color: #fff; font-weight: 900; }
+header p { color: rgba(255,255,255,.8); font-size: .8rem; margin-top: 4px; }
+
+nav {
+  display: flex;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  position: sticky; top: 0; z-index: 50;
+}
+nav button {
+  flex: 1; padding: 13px 4px; border: none; background: none;
+  font-size: .85rem; font-weight: 700; color: #aaa; cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+nav button.on { color: #764ba2; border-bottom-color: #764ba2; }
+
+.page { display: none; padding: 14px; max-width: 540px; margin: 0 auto; }
+.page.show { display: block; }
+
+.card {
+  background: #fff; border-radius: 16px;
+  padding: 18px; box-shadow: 0 4px 20px rgba(0,0,0,.08);
+  margin-bottom: 12px;
+}
+.card h2 { font-size: 1.05rem; font-weight: 900; margin-bottom: 14px; }
+
+/* chips */
+.chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0; padding: 6px 13px; border-radius: 99px;
+  border: 2px solid #ddd; background: #fff;
+  font-size: .8rem; font-weight: 700; cursor: pointer;
+  white-space: nowrap; display: flex; align-items: center; gap: 4px;
+}
+.chip.on { border-color: #764ba2; background: #f0ebff; color: #764ba2; }
+
+/* color dots */
+.cdots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.cdot {
+  width: 26px; height: 26px; border-radius: 50%;
+  cursor: pointer; border: 3px solid transparent;
+}
+.cdot.on { border-color: #222; transform: scale(1.2); }
+
+/* group list */
+.grow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f2f2f2; }
+.gbadge { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.gname { flex: 1; font-size: .9rem; }
+.gcnt { font-size: .72rem; color: #aaa; }
+.xbtn { background: none; border: none; color: #ccc; cursor: pointer; font-size: .9rem; padding: 4px; }
+.xbtn:hover { color: #ff6b6b; }
+
+.rowinput { display: flex; gap: 7px; margin-top: 10px; }
+.rowinput input { flex: 1; padding: 9px 12px; border-radius: 10px; border: 2px solid #eee; font-size: .9rem; outline: none; font-family: inherit; }
+.rowinput input:focus { border-color: #764ba2; }
+.smbtn {
+  padding: 9px 15px; border-radius: 10px; border: none;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  color: #fff; font-size: .85rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+
+/* photo */
+.photo-wrap { text-align: center; margin-bottom: 16px; }
+.photo-circle {
+  width: 110px; height: 110px; border-radius: 50%;
+  margin: 0 auto 10px; border: 4px dashed #ccc;
+  background: #f8f8f8; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.2rem; color: #bbb;
+}
+.photo-circle img { width: 100%; height: 100%; object-fit: cover; display: none; }
+.photo-circle.loaded { border-style: solid; border-color: #ffd93d; }
+.photo-circle.loaded img { display: block; }
+.photo-circle.loaded .noimg { display: none; }
+.uplabel {
+  display: inline-block; padding: 9px 20px; border-radius: 10px;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  color: #fff; font-size: .88rem; font-weight: 700; cursor: pointer;
+}
+.uplabel input[type=file] { display: none; }
+
+/* form inputs */
+.fg { margin-bottom: 11px; }
+.fg label { display: block; font-size: .75rem; font-weight: 700; color: #aaa; margin-bottom: 4px; }
+.fg input, .fg select {
+  width: 100%; padding: 10px 12px; border-radius: 10px;
+  border: 2px solid #eee; font-size: .9rem; font-family: inherit;
+  outline: none; background: #fff;
+}
+.fg input:focus, .fg select:focus { border-color: #764ba2; }
+
+.addbtn {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg,#ff6b6b,#ff8e53);
+  color: #fff; font-size: 1rem; font-weight: 900;
+  cursor: pointer; margin-top: 4px;
+  box-shadow: 0 4px 12px rgba(255,107,107,.3);
+}
+
+/* grid */
+.fgrid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+.fcard {
+  background: #fff; border-radius: 14px; padding: 12px 8px;
+  text-align: center; box-shadow: 0 3px 12px rgba(0,0,0,.07);
+  position: relative;
+}
+.favimg { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 6px; display: block; object-fit: cover; border: 3px solid #ffd93d; }
+.favph { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 6px; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; border: 3px solid; }
+.fname { font-size: .85rem; font-weight: 700; }
+.fnote { font-size: .63rem; color: #aaa; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftag { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 99px; font-size: .6rem; font-weight: 700; color: #fff; }
+.delbtn { position: absolute; top: 5px; right: 5px; background: none; border: none; color: #ddd; cursor: pointer; font-size: .85rem; }
+.delbtn:hover { color: #ff6b6b; }
+
+.empty { text-align: center; padding: 46px 16px; color: #bbb; font-size: .9rem; }
+.eico { font-size: 3rem; display: block; margin-bottom: 8px; }
+
+/* quiz */
+.mrow { display: flex; gap: 8px; margin-bottom: 10px; }
+.mbtn { flex: 1; padding: 10px; border-radius: 12px; border: 2px solid #eee; background: #fff; font-size: .83rem; font-weight: 700; cursor: pointer; }
+.mbtn.on { border-color: #764ba2; background: #f0ebff; color: #764ba2; }
+
+.scboard { display: flex; gap: 8px; justify-content: center; margin-bottom: 12px; }
+.scbox { background: #fff; border-radius: 11px; padding: 8px 14px; box-shadow: 0 3px 12px rgba(0,0,0,.08); text-align: center; }
+.scnum { font-size: 1.4rem; font-weight: 900; }
+.sclbl { font-size: .62rem; color: #aaa; }
+
+.qcard { background: #fff; border-radius: 16px; padding: 22px 16px; box-shadow: 0 4px 20px rgba(0,0,0,.08); text-align: center; }
+.qavwrap { width: 120px; height: 120px; margin: 0 auto 14px; border-radius: 50%; overflow: hidden; border: 5px solid #ffd93d; box-shadow: 0 6px 18px rgba(255,217,61,.4); display: flex; align-items: center; justify-content: center; font-size: 3.5rem; background: #fafafa; }
+.qavwrap img { width: 100%; height: 100%; object-fit: cover; }
+.qq { font-size: 1rem; font-weight: 900; margin-bottom: 14px; }
+.qopts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.qopt { padding: 12px; background: #f5f5f5; border: 2px solid #eee; border-radius: 12px; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.qopt:hover:not(:disabled) { background: #f0ebff; border-color: #764ba2; }
+.qopt.ok { background: #d4f7ec; border-color: #6bcfb5; color: #1a6a50; }
+.qopt.no { background: #ffe5e5; border-color: #ff6b6b; color: #b03030; }
+.qopt:disabled { cursor: default; }
+.qres { font-size: .93rem; font-weight: 700; min-height: 22px; margin-bottom: 8px; }
+.qres.ok { color: #1a6a50; } .qres.no { color: #c0392b; }
+.nxtbtn { padding: 10px 24px; background: linear-gradient(135deg,#667eea,#764ba2); color: #fff; border: none; border-radius: 12px; font-size: .88rem; font-weight: 700; cursor: pointer; }
+
+/* flash */
+.fcwrap { perspective: 900px; max-width: 270px; margin: 0 auto 12px; cursor: pointer; }
+.fcinner { position: relative; width: 100%; height: 230px; transform-style: preserve-3d; transition: transform .45s; }
+.fcinner.flip { transform: rotateY(180deg); }
+.fcface { position: absolute; inset: 0; border-radius: 16px; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+.fcf { background: #fff; }
+.fcb { background: linear-gradient(135deg,#667eea,#764ba2); transform: rotateY(180deg); color: #fff; }
+
+/* modal */
+.moverlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; align-items: center; justify-content: center; }
+.moverlay.show { display: flex; }
+.mbox { background: #fff; border-radius: 16px; padding: 22px 18px; width: 90%; max-width: 320px; }
+.mbox h3 { font-size: 1rem; font-weight: 900; margin-bottom: 7px; }
+.mbox p { font-size: .82rem; color: #aaa; line-height: 1.5; }
+.mbtns { display: flex; gap: 8px; margin-top: 14px; }
+.cancelbtn { flex: 1; padding: 11px; border-radius: 10px; border: 2px solid #eee; background: #fff; font-size: .88rem; font-weight: 700; cursor: pointer; color: #aaa; }
+.okbtn { flex: 1; padding: 11px; border-radius: 10px; border: none; background: linear-gradient(135deg,#ff6b6b,#ff8e53); color: #fff; font-size: .88rem; font-weight: 700; cursor: pointer; }
+
+@media(max-width:380px){
+  .fgrid { grid-template-columns: repeat(2,1fr); }
+  .qopts { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌟 얼굴 기억 앱</h1>
+  <p>그룹별로 사람들을 등록하고 이름을 외워요</p>
+</header>
+
+<nav>
+  <button class="on" onclick="go('groups')">📁 그룹</button>
+  <button onclick="go('add')">➕ 추가</button>
+  <button onclick="go('list')">👥 목록</button>
+  <button onclick="go('quiz')">🎯 퀴즈</button>
+</nav>
+
+<!-- GROUPS -->
+<div id="pg-groups" class="page show">
+  <div class="card">
+    <h2>그룹 관리</h2>
+    <div id="gList"></div>
+    <div style="margin-top:12px">
+      <div style="font-size:.75rem;font-weight:700;color:#aaa;margin-bottom:5px">그룹 색상 선택</div>
+      <div class="cdots" id="gDots"></div>
+      <div class="rowinput">
+        <input id="gInput" type="text" placeholder="그룹 이름 (예: 유담이 유치원 친구)" maxlength="20"
+               onkeydown="if(event.key==='Enter')addGroup()">
+        <button class="smbtn" onclick="addGroup()">추가</button>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="background:#faf8ff;border:1px solid #e8e0f5">
+    <div style="font-size:.92rem;font-weight:900;margin-bottom:8px">💡 사용 방법</div>
+    <div style="font-size:.8rem;color:#555;line-height:2">
+      1️⃣ 그룹을 먼저 만들어요<br>
+      2️⃣ <b>추가</b> 탭 → 그룹 선택 + 사진 + 이름 등록<br>
+      3️⃣ <b>목록</b> 탭 → 그룹별 보기<br>
+      4️⃣ <b>퀴즈</b> 탭 → 얼굴 보고 이름 맞히기!
+    </div>
+  </div>
+</div>
+
+<!-- ADD -->
+<div id="pg-add" class="page">
+  <div class="card">
+    <h2>새 사람 등록하기</h2>
+    <div class="photo-wrap">
+      <div class="photo-circle" id="pCircle">
+        <img id="pImg" src="" alt="">
+        <span class="noimg">📷</span>
+      </div>
+      <label class="uplabel">
+        📷 갤러리에서 사진 선택
+        <input type="file" accept="image/*" onchange="onPhoto(event)">
+      </label>
+    </div>
+    <div class="fg">
+      <label>그룹 선택 *</label>
+      <select id="gSel"><option value="">-- 그룹을 먼저 선택하세요 --</option></select>
+    </div>
+    <div class="fg">
+      <label>이름 *</label>
+      <input id="pName" type="text" placeholder="예: 김민준" maxlength="12">
+    </div>
+    <div class="fg">
+      <label>특징 메모 (선택)</label>
+      <input id="pNote" type="text" placeholder="예: 빨간 가방, 항상 웃는 아이" maxlength="30">
+    </div>
+    <button class="addbtn" onclick="addPerson()">등록하기 ✨</button>
+  </div>
+</div>
+
+<!-- LIST -->
+<div id="pg-list" class="page">
+  <div class="chips" id="listChips"></div>
+  <div id="fGrid" class="fgrid"></div>
+  <div id="fEmpty" class="empty" style="display:none"><span class="eico">👀</span>아직 등록된 사람이 없어요.<br>추가 탭에서 등록해 보세요!</div>
+</div>
+
+<!-- QUIZ -->
+<div id="pg-quiz" class="page">
+  <div class="chips" id="quizChips"></div>
+  <div class="mrow">
+    <button class="mbtn on" id="mqb" onclick="setMode('quiz')">🎯 이름 맞히기</button>
+    <button class="mbtn" id="mfb" onclick="setMode('flash')">🃏 플래시카드</button>
+  </div>
+  <div class="scboard">
+    <div class="scbox"><div class="scnum" id="scOk" style="color:#6bcfb5">0</div><div class="sclbl">맞음 ✅</div></div>
+    <div class="scbox"><div class="scnum" id="scNo" style="color:#ff6b6b">0</div><div class="sclbl">틀림 ❌</div></div>
+    <div class="scbox"><div class="scnum" id="scTot">0</div><div class="sclbl">총 문제</div></div>
+  </div>
+  <div id="qArea"></div>
+</div>
+
+<!-- MODAL -->
+<div class="moverlay" id="mOverlay">
+  <div class="mbox">
+    <h3 id="mTitle"></h3>
+    <p id="mBody"></p>
+    <div class="mbtns">
+      <button class="cancelbtn" onclick="closeModal()">취소</button>
+      <button class="okbtn" id="mOkBtn">삭제</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var COLORS = ['#FF6B6B','#FF9F43','#FFD93D','#26de81','#4D96FF','#C77DFF','#48DBFB','#fd79a8','#00b894','#6c5ce7'];
+var db = JSON.parse(localStorage.getItem('fm5') || 'null') || {groups:[], people:[]};
+var gColor = COLORS[0];
+var curPhoto = null;
+var listF = 'all', quizF = 'all';
+var qMode = 'quiz', qOk = 0, qNo = 0, qTot = 0;
+var fIdx = 0, fFlip = false;
+
+function save(){ localStorage.setItem('fm5', JSON.stringify(db)); }
+function ra(){ renderGList(); renderGSel(); renderListChips(); renderList(); renderQChips(); }
+
+// DOTS
+function buildDots(id, def, cb){
+  var el = document.getElementById(id);
+  el._cb = cb;
+  el.innerHTML = COLORS.map(function(c){
+    return '<div class="cdot'+(c===def?' on':'')+'" style="background:'+c+'" onclick="pickDot(\''+id+'\',this,\''+c+'\')"></div>';
+  }).join('');
+}
+function pickDot(id, dot, c){
+  document.getElementById(id).querySelectorAll('.cdot').forEach(function(d){ d.classList.remove('on'); });
+  dot.classList.add('on');
+  document.getElementById(id)._cb(c);
+}
+
+// GROUPS
+function renderGList(){
+  var el = document.getElementById('gList');
+  if(!db.groups.length){
+    el.innerHTML = '<div style="color:#bbb;font-size:.82rem;padding:8px 0">그룹이 없어요. 아래에서 추가해 보세요!</div>';
+    return;
+  }
+  el.innerHTML = db.groups.map(function(g){
+    var cnt = db.people.filter(function(p){ return p.gid===g.id; }).length;
+    return '<div class="grow">'
+      +'<div class="gbadge" style="background:'+g.color+'"></div>'
+      +'<div class="gname">'+g.name+'</div>'
+      +'<div class="gcnt">'+cnt+'명</div>'
+      +'<button class="xbtn" onclick="delGroup('+g.id+')">✕</button>'
+      +'</div>';
+  }).join('');
+}
+function addGroup(){
+  var name = document.getElementById('gInput').value.trim();
+  if(!name){ alert('그룹 이름을 입력하세요!'); return; }
+  db.groups.push({id: Date.now(), name: name, color: gColor});
+  save(); document.getElementById('gInput').value=''; ra();
+}
+function delGroup(id){
+  var g = db.groups.find(function(x){ return x.id===id; });
+  var cnt = db.people.filter(function(p){ return p.gid===id; }).length;
+  openModal('"'+g.name+'" 그룹 삭제', cnt ? '이 그룹의 '+cnt+'명도 함께 삭제됩니다.' : '빈 그룹입니다.', function(){
+    db.groups = db.groups.filter(function(x){ return x.id!==id; });
+    db.people = db.people.filter(function(p){ return p.gid!==id; });
+    save(); ra(); closeModal();
+  });
+}
+
+function renderGSel(){
+  var s = document.getElementById('gSel'), prev = s.value;
+  s.innerHTML = '<option value="">-- 그룹을 먼저 선택하세요 --</option>'
+    + db.groups.map(function(g){ return '<option value="'+g.id+'">'+g.name+'</option>'; }).join('');
+  if(prev) s.value = prev;
+}
+
+// PHOTO
+function onPhoto(e){
+  var f = e.target.files[0]; if(!f) return;
+  var r = new FileReader();
+  r.onload = function(ev){
+    curPhoto = ev.target.result;
+    document.getElementById('pImg').src = curPhoto;
+    document.getElementById('pCircle').classList.add('loaded');
+  };
+  r.readAsDataURL(f);
+}
+
+// ADD PERSON
+function addPerson(){
+  var gid = parseInt(document.getElementById('gSel').value);
+  var name = document.getElementById('pName').value.trim();
+  if(!gid){ alert('그룹을 선택해 주세요!'); return; }
+  if(!name){ alert('이름을 입력해 주세요!'); return; }
+  db.people.push({id: Date.now(), gid: gid, name: name,
+    note: document.getElementById('pNote').value.trim(), photo: curPhoto});
+  save();
+  document.getElementById('pName').value='';
+  document.getElementById('pNote').value='';
+  curPhoto=null;
+  document.getElementById('pImg').src='';
+  document.getElementById('pCircle').classList.remove('loaded');
+  listF=String(gid); ra(); go('list');
+}
+
+// LIST
+function chipH(val, cur, page, g){
+  var lbl = g ? g.name : '전체';
+  var dot = g ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+g.color+'"></span>' : '';
+  return '<button class="chip'+(val===cur?' on':'')+'" onclick="fc(\''+val+'\',\''+page+'\')">'+dot+lbl+'</button>';
+}
+function renderListChips(){
+  document.getElementById('listChips').innerHTML = chipH('all',listF,'list')
+    + db.groups.map(function(g){ return chipH(String(g.id),listF,'list',g); }).join('');
+}
+function fc(val, page){
+  if(page==='list'){ listF=val; renderListChips(); renderList(); }
+  else { quizF=val; qOk=qNo=qTot=0; updSc(); renderQChips(); refreshQ(); }
+}
+function renderList(){
+  var pool = listF==='all' ? db.people : db.people.filter(function(p){ return String(p.gid)===listF; });
+  var grid=document.getElementById('fGrid'), empty=document.getElementById('fEmpty');
+  if(!pool.length){ grid.style.display='none'; empty.style.display='block'; return; }
+  grid.style.display='grid'; empty.style.display='none';
+  grid.innerHTML = pool.map(function(p){
+    var g = db.groups.find(function(x){ return x.id===p.gid; });
+    var av = p.photo
+      ? '<img class="favimg" src="'+p.photo+'" alt="'+p.name+'" style="border-color:'+(g?g.color:'#ffd93d')+'">'
+      : '<div class="favph" style="background:'+(g?g.color+'22':'#eee')+';border-color:'+(g?g.color:'#ccc')+'">'+emo(p.name)+'</div>';
+    return '<div class="fcard">'
+      +'<button class="delbtn" onclick="delPerson('+p.id+')">✕</button>'
+      +av
+      +'<div class="fname">'+p.name+'</div>'
+      +(p.note?'<div class="fnote">'+p.note+'</div>':'')
+      +(g?'<span class="ftag" style="background:'+g.color+'">'+g.name+'</span>':'')
+      +'</div>';
+  }).join('');
+}
+function delPerson(id){
+  var p = db.people.find(function(x){ return x.id===id; });
+  openModal('"'+p.name+'" 삭제', '목록에서 삭제할까요?', function(){
+    db.people = db.people.filter(function(x){ return x.id!==id; }); save(); ra(); closeModal();
+  });
+}
+function emo(name){
+  var e=['😊','😄','🥰','😎','🤗','😁','🌸','⭐','🎈','🍀'];
+  var h=0; for(var i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))&0xffff;
+  return e[h%e.length];
+}
+
+// MODAL
+function openModal(title, body, cb){
+  document.getElementById('mTitle').textContent=title;
+  document.getElementById('mBody').textContent=body;
+  document.getElementById('mOkBtn').onclick=cb;
+  document.getElementById('mOverlay').classList.add('show');
+}
+function closeModal(){ document.getElementById('mOverlay').classList.remove('show'); }
+
+// QUIZ
+function renderQChips(){
+  document.getElementById('quizChips').innerHTML = chipH('all',quizF,'quiz')
+    + db.groups.map(function(g){ return chipH(String(g.id),quizF,'quiz',g); }).join('');
+}
+function qPool(){ return quizF==='all' ? db.people : db.people.filter(function(p){ return String(p.gid)===quizF; }); }
+function setMode(m){
+  qMode=m;
+  document.getElementById('mqb').classList.toggle('on',m==='quiz');
+  document.getElementById('mfb').classList.toggle('on',m==='flash');
+  qOk=qNo=qTot=0; updSc(); refreshQ();
+}
+function refreshQ(){
+  var pool=qPool();
+  if(pool.length<2){
+    document.getElementById('qArea').innerHTML='<div class="empty"><span class="eico">🎓</span>이 그룹에 2명 이상 등록하면<br>퀴즈를 시작할 수 있어요!</div>';
+    return;
+  }
+  if(qMode==='quiz') renderQuiz(); else { fIdx=0; renderFlash(); }
+}
+function renderQuiz(){
+  var pool=qPool();
+  var cor=pool[Math.floor(Math.random()*pool.length)];
+  var opts=[cor], rest=pool.filter(function(p){ return p.id!==cor.id; });
+  while(opts.length<Math.min(4,pool.length)) opts.push(rest.splice(Math.floor(Math.random()*rest.length),1)[0]);
+  opts=opts.sort(function(){ return Math.random()-.5; });
+  qTot++; updSc();
+  var avHtml = cor.photo
+    ? '<img src="'+cor.photo+'" style="width:100%;height:100%;object-fit:cover">'
+    : '<span>'+emo(cor.name)+'</span>';
+  document.getElementById('qArea').innerHTML =
+    '<div class="qcard">'
+    +'<div class="qavwrap">'+avHtml+'</div>'
+    +'<div class="qq">이 분의 이름은 무엇일까요?</div>'
+    +'<div class="qopts">'+opts.map(function(o){
+      return '<button class="qopt" onclick="checkAns('+o.id+','+cor.id+',this)">'+o.name+'</button>';
+    }).join('')+'</div>'
+    +'<div class="qres" id="qr"></div>'
+    +'<button class="nxtbtn" id="nxtb" onclick="renderQuiz()" style="display:none">다음 문제 ➡️</button>'
+    +'</div>';
+}
+function checkAns(chosen, correct, btn){
+  document.querySelectorAll('.qopt').forEach(function(b){ b.disabled=true; });
+  var res=document.getElementById('qr');
+  if(chosen===correct){
+    btn.classList.add('ok'); res.textContent='🎉 정답이에요!'; res.className='qres ok'; qOk++;
+  } else {
+    btn.classList.add('no');
+    var cf=db.people.find(function(p){ return p.id===correct; });
+    res.textContent='😅 정답은 "'+cf.name+'"이에요'; res.className='qres no';
+    document.querySelectorAll('.qopt').forEach(function(b){ if(b.textContent===cf.name) b.classList.add('ok'); });
+    qNo++;
+  }
+  updSc(); document.getElementById('nxtb').style.display='inline-block';
+}
+function updSc(){
+  document.getElementById('scOk').textContent=qOk;
+  document.getElementById('scNo').textContent=qNo;
+  document.getElementById('scTot').textContent=qTot;
+}
+
+// FLASH
+function renderFlash(){
+  var pool=qPool(); if(fIdx>=pool.length) fIdx=0;
+  var f=pool[fIdx]; fFlip=false;
+  var avHtml = f.photo
+    ? '<img src="'+f.photo+'" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:4px solid #ffd93d">'
+    : '<div style="width:100px;height:100px;border-radius:50%;background:#eee;display:flex;align-items:center;justify-content:center;font-size:3rem">'+emo(f.name)+'</div>';
+  document.getElementById('qArea').innerHTML =
+    '<div style="text-align:center">'
+    +'<div class="fcwrap" onclick="doFlip()">'
+    +'<div class="fcinner" id="fci">'
+    +'<div class="fcface fcf">'+avHtml+'<div style="font-size:.72rem;color:#aaa;margin-top:9px">탭해서 이름 확인!</div></div>'
+    +'<div class="fcface fcb"><div style="font-size:1.9rem;font-weight:900">'+f.name+'</div>'+(f.note?'<div style="font-size:.8rem;opacity:.85;margin-top:7px">'+f.note+'</div>':'')+'</div>'
+    +'</div></div>'
+    +'<div style="color:#aaa;font-size:.75rem;margin:10px 0">'+(fIdx+1)+' / '+pool.length+'</div>'
+    +'<div style="display:flex;gap:9px;justify-content:center">'
+    +'<button class="nxtbtn" style="background:linear-gradient(135deg,#999,#666)" onclick="prevF()">⬅️ 이전</button>'
+    +'<button class="nxtbtn" onclick="nextF()">다음 ➡️</button>'
+    +'</div></div>';
+}
+function doFlip(){ fFlip=!fFlip; document.getElementById('fci').classList.toggle('flip',fFlip); }
+function nextF(){ fIdx=(fIdx+1)%qPool().length; renderFlash(); }
+function prevF(){ fIdx=(fIdx-1+qPool().length)%qPool().length; renderFlash(); }
+
+// NAV
+function go(id){
+  document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('show'); });
+  document.querySelectorAll('nav button').forEach(function(b){ b.classList.remove('on'); });
+  document.getElementById('pg-'+id).classList.add('show');
+  var idx=['groups','add','list','quiz'].indexOf(id);
+  document.querySelectorAll('nav button')[idx].classList.add('on');
+  if(id==='quiz'){ renderQChips(); refreshQ(); }
+  if(id==='list'){ renderListChips(); renderList(); }
+  if(id==='add') renderGSel();
+}
+
+// INIT
+buildDots('gDots', COLORS[0], function(c){ gColor=c; });
+ra();
+</script>
+</body>
+</html>
